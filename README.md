@@ -1,12 +1,12 @@
 # 🤖 Business Intelligence Assistant — CrewAI
 
-A multi-agent Business Intelligence system built with **CrewAI**, **LangFuse observability**, **fallback resilience**, and a **Gradio UI**. Given a company name or industry topic, it automatically researches, analyses, writes, and reviews a professional BI report.
+A multi-agent Business Intelligence system built with **CrewAI**, **LangFuse observability**, **fallback resilience**, and a **Streamlit UI**. Given a company name or industry topic, it automatically researches, analyses, writes, and reviews a professional BI report in 1-2 minutes.
 
 ---
 
 ## Use Case
 
-Business analysts and executives need timely intelligence on companies and markets. This system automates the full research-to-report pipeline using four specialised AI agents working in sequence — replacing hours of manual research with a 2-3 minute automated workflow.
+Business analysts and executives need timely intelligence on companies and markets. This system automates the full research-to-report pipeline using four specialised AI agents working in sequence — replacing hours of manual research with a fast automated workflow.
 
 ---
 
@@ -53,7 +53,7 @@ User Input (topic)
 └─────────────────────────────────────────────────────┘
         │
         ▼
-  Gradio UI + Langfuse Traces
+  Streamlit UI + Langfuse Traces
 ```
 
 **Process type:** Sequential — each agent receives the output of all previous agents as context.
@@ -67,11 +67,9 @@ User Input (topic)
 | Tavily API fails | Switch to DuckDuckGo (no API key needed) |
 | NewsAPI fails | Switch to Tavily news topic search |
 | GPT-4o-mini unavailable | Switch to GPT-3.5-turbo automatically |
-| Tool call fails (retries=2) | Retry with delay, then use cached result |
+| Tool call fails | Retry twice with delay, then use cached result |
 | Report quality score < 60 | Flag issues, log to Langfuse, warn user |
 | Any agent crash | `graceful_error()` returns safe message instead of crash |
-
-**Tested failure scenario:** Set an invalid Tavily API key → system automatically falls back to DuckDuckGo and completes the run successfully.
 
 ---
 
@@ -83,16 +81,12 @@ The system tracks:
 - ✅ Tool call logs (input + output)
 - ✅ Fallback events (WARNING level)
 - ✅ Output validation score
-- ✅ LLM token usage and cost estimate
 
 View traces at: [cloud.langfuse.com](https://cloud.langfuse.com)
 
 ---
 
 ## MCP (Model Context Protocol) Discussion
-
-### What is MCP?
-MCP is a standardised protocol for connecting AI agents to external tools and data sources, similar to how USB standardised device connections.
 
 ### How this project could benefit from MCP:
 
@@ -104,9 +98,9 @@ MCP is a standardised protocol for connecting AI agents to external tools and da
 | Single agent framework (CrewAI) | Any agent framework can use the same MCP tools |
 
 ### Which parts would benefit most:
-1. **Web Search Tool** → expose as `mcp://search-server` — any agent or framework connects instantly
-2. **News Tool** → `mcp://news-server` — standardised news interface across multiple providers
-3. **Future: Database Tool** → `mcp://database-server` — agents query internal data without custom connectors
+1. **Web Search Tool** → expose as `mcp://search-server`
+2. **News Tool** → `mcp://news-server`
+3. **Future: Database Tool** → `mcp://database-server`
 
 ---
 
@@ -114,49 +108,59 @@ MCP is a standardised protocol for connecting AI agents to external tools and da
 
 | API | Free Tier | Purpose |
 |-----|-----------|---------|
-| [OpenAI](https://platform.openai.com) | ❌ Paid | LLM backbone |
+| [OpenAI](https://platform.openai.com) | ❌ Paid | LLM backbone (GPT-4o-mini) |
 | [Tavily](https://tavily.com) | ✅ Yes | Web search |
 | [NewsAPI](https://newsapi.org) | ✅ Yes | News articles |
 | [Langfuse](https://cloud.langfuse.com) | ✅ Yes | Observability |
 
 ---
 
+## Requirements
+
+- Python **3.12** (CrewAI does not support Python 3.13+ yet)
+- All dependencies listed in `requirements.txt`
+
+---
+
 ## How to Run
 
-### 1. Install dependencies
+### 1. Install Python 3.12
+Download from [python.org](https://www.python.org/downloads/release/python-3120/)
+
+### 2. Create virtual environment
 ```bash
-pip install -r requirements.txt
+py -3.12 -m venv venv
+venv\Scripts\activate
 ```
 
-### 2. Set up API keys
+### 3. Install dependencies
+```bash
+pip install crewai
+pip install streamlit langfuse==2.60.0 python-dotenv requests duckduckgo-search langchain-openai crewai-tools
+```
+
+### 4. Set up API keys
 ```bash
 cp .env.example .env
 # Fill in your keys in .env
 ```
 
-### 3. Run the Gradio app
+### 5. Run the app
 ```bash
-python app.py
-# Open: http://localhost:7860
-```
-
-### 4. (Optional) Run via CLI
-```python
-from crew import run_bi_crew
-result = run_bi_crew("Apple Inc")
-print(result["report"])
+streamlit run app.py
+# Open: http://localhost:8501
 ```
 
 ---
 
-## Example Prompts
+## Example Topics
 
 ```
 Tesla Inc
 OpenAI
-Saudi Aramco
 Netflix
-Electric Vehicle Industry 2025
+Saudi Aramco
+Google
 Global AI Chip Market
 ```
 
@@ -165,21 +169,24 @@ Global AI Chip Market
 ## Project Structure
 
 ```
-bi-assistant/
-├── app.py                    # Gradio UI
-├── crew.py                   # CrewAI orchestration
-├── agents.py                 # Agent definitions
-├── tasks.py                  # Task definitions
+business-intelligence-assistant/
+├── app.py                      # Streamlit UI
+├── crew.py                     # CrewAI orchestration
+├── agents.py                   # Agent definitions
+├── tasks.py                    # Task definitions
 ├── tools/
-│   ├── search_tool.py        # Web search (Tavily + DuckDuckGo fallback)
-│   ├── news_tool.py          # News fetch (NewsAPI + Tavily fallback)
-│   └── custom_tool.py        # Custom Python summarizer
+│   ├── __init__.py
+│   ├── search_tool.py          # Web search (Tavily + DuckDuckGo fallback)
+│   ├── news_tool.py            # News fetch (NewsAPI + Tavily fallback)
+│   └── custom_tool.py          # Custom Python summarizer
 ├── fallback/
-│   └── fallback_handler.py   # LLM fallback, retry decorator, validation
+│   ├── __init__.py
+│   └── fallback_handler.py     # LLM fallback, retry decorator, validation
 ├── monitoring/
-│   └── langfuse_config.py    # Langfuse tracing setup
+│   ├── __init__.py
+│   └── langfuse_config.py      # Langfuse tracing setup
 ├── outputs/
-│   └── sample_result.md      # Example generated report
+│   └── sample_result.md        # Example generated report
 ├── requirements.txt
 ├── .env.example
 └── README.md
@@ -189,16 +196,18 @@ bi-assistant/
 
 ## Challenges
 
-- **CrewAI context passing** — ensuring each agent receives prior outputs required explicit `context=[...]` configuration on tasks.
-- **Langfuse async flush** — traces weren't appearing until adding `client.flush()` at the end of each run.
-- **Fallback chain ordering** — deciding when to retry vs. immediately fall back required tuning delay and retry counts.
+- **Python version compatibility** — CrewAI requires Python 3.10-3.13; had to install Python 3.12 alongside 3.14
+- **Langfuse API version** — newer Langfuse versions changed their API; pinned to 2.60.0 for compatibility
+- **CrewAI tool imports** — `crewai_tools` decorator moved to `crewai.tools` in newer versions
+- **Folder structure** — tools, fallback, and monitoring needed to be in subfolders with `__init__.py` files
+- **Memory management** — installing all packages at once caused out-of-memory crash; had to install in batches
 
 ---
 
 ## Future Improvements
 
-- 🗄 **RAG integration** — add a vector database tool for searching internal company documents
-- 📧 **Email delivery** — automatically email the report when complete
-- 🌐 **MCP tool servers** — expose search and news tools as proper MCP servers
-- 📊 **Financial data tool** — add a stock/financial API for quantitative analysis
+- 📊 **Financial data tool** — add stock/revenue API for quantitative analysis
 - 🔁 **Revision loop** — if Reviewer says REVISION NEEDED, automatically loop back to Writer
+- 🌐 **MCP tool servers** — expose search and news tools as proper MCP servers
+- 🚀 **Deploy to Streamlit Cloud** — make it publicly accessible
+- 📧 **Email delivery** — automatically email the report when complete
